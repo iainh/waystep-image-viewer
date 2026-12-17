@@ -18,6 +18,9 @@ pub const Options = struct {
     /// A rectangle of the view (x, y, w, h) outside which the picture is
     /// dimmed: the part a crop leaves out.
     keep: ?[4]f64 = null,
+    /// Draw the crop's frame and corner handles around `keep`, this many
+    /// view pixels wide.
+    frame: ?f64 = null,
 };
 
 /// The view `v` of a picture `width` x `height` (as stored) with copies
@@ -101,14 +104,38 @@ pub fn render(gpa: std.mem.Allocator, levels: []const *raster.Image, v: *const V
             }
             if (o.keep) |r| {
                 const vx = (@as(f64, @floatFromInt(px)) + 0.5) * kx;
-                if (vx < r[0] or vy < r[1] or vx >= r[0] + r[2] or vy >= r[1] + r[3]) {
-                    for (&rgb) |*x| x.* *= 0.45;
-                }
+                const inside = vx >= r[0] and vy >= r[1] and vx < r[0] + r[2] and vy < r[1] + r[3];
+                if (!inside) for (&rgb) |*x| {
+                    x.* *= 0.45;
+                };
+                if (o.frame) |fw| if (onFrame(r, vx, vy, fw)) {
+                    rgb = .{ 255, 255, 255 };
+                };
             }
             for (0..3) |k| dst[d + k] = @intFromFloat(@min(255, @round(rgb[k])));
         }
     }
     return out;
+}
+
+/// Whether view point (x, y) is on the frame around `r`: a line `lw`
+/// wide just inside it, and handles three times as thick along each
+/// corner, as long as a sixth of the shorter side.
+fn onFrame(r: [4]f64, x: f64, y: f64, lw: f64) bool {
+    const dl = x - r[0];
+    const dr = r[0] + r[2] - x;
+    const dt = y - r[1];
+    const db = r[1] + r[3] - y;
+    if (dl < -2 * lw or dr < -2 * lw or dt < -2 * lw or db < -2 * lw) return false;
+    const near_x = @min(dl, dr);
+    const near_y = @min(dt, db);
+    // The thin line, inside.
+    if ((near_x >= 0 and near_x < lw and near_y >= 0) or (near_y >= 0 and near_y < lw and near_x >= 0)) return true;
+    // The corners: from 2 lw outside to lw inside, along the edges.
+    const len = @max(4 * lw, @min(r[2], r[3]) / 6);
+    const thick_x = near_x >= -2 * lw and near_x < lw;
+    const thick_y = near_y >= -2 * lw and near_y < lw;
+    return (thick_x and near_y < len) or (thick_y and near_x < len);
 }
 
 /// A pixel over the background, as floats.

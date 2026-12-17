@@ -108,6 +108,12 @@ pub const Folder = struct {
         return naturalOrder(a, b) == .lt;
     }
 
+    /// Adds `name`, a file the listing left out, in its place.
+    pub fn add(f: *Folder, name: []const u8) void {
+        const n = gpa.dupeSentinel(u8, name, 0) catch return;
+        f.names.insert(gpa, f.place(name), n) catch gpa.free(n);
+    }
+
     pub fn indexOf(f: *const Folder, name: []const u8) ?usize {
         for (f.names.items, 0..) |n, i| if (std.mem.eql(u8, n, name)) return i;
         return null;

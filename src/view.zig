@@ -31,6 +31,11 @@ pub const View = struct {
     /// The view's size.
     vw: f64 = 1,
     vh: f64 = 1,
+    /// The zoom that shows one picture pixel on one device pixel: 100%,
+    /// which best fit does not go past (1 / the output's scale).
+    native: f64 = 1,
+    /// Space kept clear around the picture at best fit.
+    margin: f64 = 0,
 
     /// A view of a new picture, best fit.
     pub fn reset(v: *View, w: f64, h: f64) void {
@@ -50,13 +55,30 @@ pub const View = struct {
     }
 
     pub fn bestFit(v: *const View) f64 {
-        return @min(1, @min(v.vw / v.turnedWidth(), v.vh / v.turnedHeight()));
+        const w = @max(1, v.vw - 2 * v.margin);
+        const h = @max(1, v.vh - 2 * v.margin);
+        return @min(v.native, @min(w / v.turnedWidth(), h / v.turnedHeight()));
     }
 
     pub fn minZoom(v: *const View) f64 {
         const short = @min(v.width, v.height);
-        const floor = if (short < smallest_side) 1 else smallest_side / short;
+        const floor = if (short < smallest_side) v.native else smallest_side / short;
         return @min(floor, v.bestFit());
+    }
+
+    /// The zoom as Loupe shows it: 100% at one picture pixel a device
+    /// pixel.
+    pub fn percent(v: *const View) f64 {
+        return v.zoom / v.native * 100;
+    }
+
+    /// Sets the output's scale.
+    pub fn setScale(v: *View, scale: f64) void {
+        const n = 1 / scale;
+        if (n == v.native) return;
+        const pct = v.zoom / v.native;
+        v.native = n;
+        if (v.fit) v.setFit() else v.zoomAt(pct * n, null);
     }
 
     /// Sets the view's size, refitting or keeping the middle point.
@@ -76,7 +98,7 @@ pub const View = struct {
     /// Zooms to `z`, keeping the picture's point at (px, py) of the view
     /// where it is; the view's middle when null.
     pub fn zoomAt(v: *View, z: f64, at: ?[2]f64) void {
-        const nz = std.math.clamp(z, v.minZoom(), max_zoom);
+        const nz = std.math.clamp(z, v.minZoom(), @max(v.minZoom(), max_zoom * v.native));
         const p = at orelse .{ v.vw / 2, v.vh / 2 };
         const dx = p[0] - v.vw / 2;
         const dy = p[1] - v.vh / 2;
@@ -224,6 +246,20 @@ test "zooming out past the fit returns to best fit, and limits hold" {
     try expectApprox(max_zoom, v.zoom);
     v.zoomAt(0.2, null);
     try std.testing.expect(v.fit);
+}
+
+test "at scale 2, 100% is half a logical pixel a picture pixel, and best fit stops there" {
+    var v: View = .{};
+    v.resize(800, 600);
+    v.setScale(2);
+    v.reset(1000, 500);
+    try expectApprox(0.5, v.zoom);
+    try expectApprox(100, v.percent());
+    v.zoomAt(2 * v.native, null);
+    try expectApprox(200, v.percent());
+    v.setScale(1);
+    try expectApprox(200, v.percent());
+    try expectApprox(2, v.zoom);
 }
 
 test "a turn keeps the same point of the picture at the middle" {

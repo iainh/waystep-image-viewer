@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Image Viewer
+Comment=View images
+Exec=waystep-image-viewer %U
+Icon=waystep-image-viewer
+Terminal=false
+Categories=Graphics;Viewer;GTK;
+MimeType=image/png;image/jpeg;image/gif;image/webp;image/tiff;image/bmp;image/x-icon;image/svg+xml;image/svg+xml-compressed;image/x-xpixmap;image/x-portable-pixmap;image/x-portable-graymap;image/x-portable-bitmap;image/x-portable-anymap;image/x-tga;image/jxl;image/avif;image/heif;
+StartupNotify=true

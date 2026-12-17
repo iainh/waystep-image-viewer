@@ -115,7 +115,7 @@ pub fn load(path: []const u8) LoadError!*Picture {
         .png, .jpeg, .tiff, .webp, .xpm, .ppm => {
             img = raster.loadImage(gpa, p.path, .{}) catch |e| switch (e) {
                 // A WebP or PNG that wstk cannot read may be animated.
-                error.BadImageFile => try p.loadPixbuf(),
+                error.BadImageFile => try loadPixbuf(p),
                 error.OutOfMemory => return error.OutOfMemory,
                 error.Open => return error.Open,
                 else => return error.BadImageFile,
@@ -133,7 +133,7 @@ pub fn load(path: []const u8) LoadError!*Picture {
             } else img = small;
             p.format = "SVG";
         } else {
-            img = try p.loadPixbuf();
+            img = try loadPixbuf(p);
         },
     }
     p.levels.append(gpa, img) catch {
@@ -143,7 +143,7 @@ pub fn load(path: []const u8) LoadError!*Picture {
     p.alpha = img.hasAlpha();
 
     // EXIF: only for still pictures, and TIFF comes upright from libtiff.
-    if (known != .xpm and known != .ppm and !p.is_svg) p.readExif();
+    if (known != .xpm and known != .ppm and !p.is_svg) readExif(p);
     if (p.anim == null and known != .tiff and p.info.orientation != 1) {
         const turned = orient(img, p.info.orientation) catch return error.OutOfMemory;
         img.release();
@@ -158,7 +158,7 @@ pub fn load(path: []const u8) LoadError!*Picture {
         p.height = full.height;
     }
     if (p.alpha) p.background = guessBackground(full);
-    if (p.anim == null) try p.makeLevels();
+    if (p.anim == null) try makeLevels(p);
     return p;
 }
 
