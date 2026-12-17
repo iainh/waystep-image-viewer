@@ -1371,7 +1371,7 @@ pub const App = struct {
             },
             .about => {
                 title = "Image Viewer";
-                text = "Version " ++ build_options.version ++ "\n\nViews pictures as GNOME's Image Viewer (Loupe) does: zoom, pan, turn, crop and step through a folder, drawn with WayStep's toolkit.\n\nGPL-2.0-or-later.";
+                text = "Version " ++ build_options.version ++ "\n\nShows your pictures and steps through the rest of their folder. Zoom, pan and turn them, crop and mirror them and save the result, and see when, where and with what camera a photo was taken.\n\nGPL-2.0-or-later.";
             },
         }
         const text_h = u.wrapHeight(null, inner_w, text);

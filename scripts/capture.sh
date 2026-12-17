@@ -71,6 +71,12 @@ cap properties
 "$CTL" button 3 click >/dev/null
 cap menu 0.4
 "$CTL" key Escape >/dev/null
+"$CTL" button 3 click >/dev/null
+sleep 0.4
+"$CTL" key Up >/dev/null
+"$CTL" key Return >/dev/null
+cap about 0.4
+"$CTL" key Escape >/dev/null
 "$CTL" key e >/dev/null
 cap edit
 "$CTL" key Escape >/dev/null
