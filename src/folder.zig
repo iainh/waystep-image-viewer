@@ -30,6 +30,9 @@ pub const Folder = struct {
     names: std.ArrayList([:0]u8) = .empty,
     /// Show hidden pictures too; only when the one opened is hidden.
     hidden: bool = false,
+    /// The names are the paths of pictures opened together, not a
+    /// folder's contents.
+    fixed: bool = false,
 
     pub fn deinit(f: *Folder) void {
         f.clear();
@@ -49,11 +52,37 @@ pub const Folder = struct {
         if (f.dir) |old| gpa.free(old);
         f.dir = d;
         f.hidden = hidden;
+        f.fixed = false;
         f.reload();
     }
 
-    /// Lists the folder again.
+    /// The pictures `paths`, opened together, in the folder order.
+    pub fn openList(f: *Folder, paths: []const []const u8) void {
+        f.clear();
+        if (f.dir) |d| gpa.free(d);
+        f.dir = null;
+        f.fixed = true;
+        for (paths) |p| {
+            if (f.indexOf(p) != null) continue;
+            const n = gpa.dupeSentinel(u8, p, 0) catch continue;
+            f.names.append(gpa, n) catch gpa.free(n);
+        }
+        std.mem.sort([:0]u8, f.names.items, {}, lessThan);
+    }
+
+    /// Lists the folder again; drops pictures opened together that are
+    /// gone.
     pub fn reload(f: *Folder) void {
+        if (f.fixed) {
+            var i: usize = 0;
+            while (i < f.names.items.len) {
+                var st: c.struct_stat = undefined;
+                if (c.stat(f.names.items[i].ptr, &st) == 0) {
+                    i += 1;
+                } else gpa.free(f.names.orderedRemove(i));
+            }
+            return;
+        }
         f.clear();
         const dir = f.dir orelse return;
         const dh = c.opendir(dir.ptr) orelse return;
@@ -93,6 +122,7 @@ pub const Folder = struct {
 
     /// The path of picture `i` in `buf`.
     pub fn path(f: *const Folder, i: usize, buf: []u8) ?[:0]const u8 {
+        if (f.fixed) return std.fmt.bufPrintSentinel(buf, "{s}", .{f.names.items[i]}, 0) catch null;
         return std.fmt.bufPrintSentinel(buf, "{s}/{s}", .{ dirPrefix(f.dir orelse return null), f.names.items[i] }, 0) catch null;
     }
 };

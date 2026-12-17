@@ -7,4 +7,6 @@ test {
     _ = @import("files.zig");
     _ = @import("picture.zig");
     _ = @import("render.zig");
+    _ = @import("portal.zig");
+    _ = @import("crop.zig");
 }

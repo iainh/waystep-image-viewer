@@ -81,8 +81,27 @@ pub const Trash = struct {
         return std.fmt.bufPrintSentinel(buf, "{s}/.Trash-{d}", .{ if (std.mem.eql(u8, tp, "/")) "" else tp, t.uid }, 0);
     }
 
+    /// Where a picture went: its file in the trash and its info file.
+    pub const Trashed = struct {
+        file: [:0]u8,
+        info: [:0]u8,
+
+        pub fn deinit(x: Trashed) void {
+            gpa.free(x.file);
+            gpa.free(x.info);
+        }
+
+        /// Puts the file back at `path` and forgets its info.
+        pub fn restore(x: Trashed, path: [:0]const u8) bool {
+            if (exists(path)) return false;
+            if (c.rename(x.file.ptr, path.ptr) != 0) return false;
+            _ = c.unlink(x.info.ptr);
+            return true;
+        }
+    };
+
     /// Moves `path` to its trash and writes its info file.
-    pub fn put(t: *const Trash, path: [:0]const u8) !void {
+    pub fn put(t: *const Trash, path: [:0]const u8) !Trashed {
         var tb: [std.fs.max_path_bytes]u8 = undefined;
         var topb: [std.fs.max_path_bytes]u8 = undefined;
         var top: ?[]const u8 = null;
@@ -134,6 +153,9 @@ pub const Trash = struct {
             _ = c.unlink(info_path.ptr);
             return error.CannotMove;
         }
+        const file = try gpa.dupeSentinel(u8, dest, 0);
+        errdefer gpa.free(file);
+        return .{ .file = file, .info = try gpa.dupeSentinel(u8, info_path, 0) };
     }
 };
 
@@ -301,7 +323,8 @@ test "a picture moved to the Trash keeps its name and where it came from" {
     _ = c.close(c.open(pic.ptr, c.O_CREAT | c.O_WRONLY, @as(c_uint, 0o644)));
     var hb: [300]u8 = undefined;
     const t: Trash = .{ .home = try std.fmt.bufPrintSentinel(&hb, "{s}/Trash", .{dir}, 0), .uid = c.getuid() };
-    try t.put(pic);
+    const gone = try t.put(pic);
+    defer gone.deinit();
     try std.testing.expect(!exists(pic));
     var fb: [300]u8 = undefined;
     try std.testing.expect(exists(try std.fmt.bufPrintSentinel(&fb, "{s}/Trash/files/a b.png", .{dir}, 0)));
@@ -314,4 +337,8 @@ test "a picture moved to the Trash keeps its name and where it came from" {
     _ = c.close(fd);
     var want: [300]u8 = undefined;
     try std.testing.expect(std.mem.indexOf(u8, data[0..n], try std.fmt.bufPrint(&want, "Path={s}/a%20b.png\n", .{dir})) != null);
+    // Undo puts it back and removes its info.
+    try std.testing.expect(gone.restore(pic));
+    try std.testing.expect(exists(pic));
+    try std.testing.expect(!exists(info));
 }
