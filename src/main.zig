@@ -86,6 +86,7 @@ fn run(init: std.process.Init, paths: []const []const u8) !void {
         .notify_fd = c.inotify_init1(c.IN_NONBLOCK | c.IN_CLOEXEC),
     };
     app.loader.init(app.loader_fd);
+    app.icons.fg = app.ui.theme.palette.black;
 
     // Sized for a picture: 800 x 600 at a 20-pixel row, larger for a
     // larger font.

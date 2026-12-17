@@ -21,6 +21,8 @@ pub const Icons = struct {
     lookup: icon_theme.Lookup,
     arena: std.heap.ArenaAllocator,
     cache: std.StringHashMapUnmanaged(?*raster.Image) = .empty,
+    /// The colour symbolic icons are drawn in: the text's.
+    fg: ui.Color = .gray(0),
 
     pub fn init(io: std.Io, env: *const std.process.Environ.Map, home: []const u8) Icons {
         const theme = icon_theme.userTheme(gpa, io, env, home) catch null;
@@ -60,12 +62,31 @@ pub const Icons = struct {
             raster.loadImage(gpa, path, .{ .svg_size = px }) catch null
         else
             null;
+        if (img) |i| if (std.mem.endsWith(u8, name, "-symbolic")) recolor(i, ic.fg);
         const a = ic.arena.allocator();
         const k = a.dupe(u8, key) catch return img;
         ic.cache.put(a, k, img) catch {};
         return img;
     }
 };
+
+/// A symbolic icon in `fg`, as GTK draws them: themes draw them in any
+/// colour (often light gray, #bebebe) for the toolkit to recolour, so
+/// only their shape, the alpha, is kept.
+pub fn recolor(img: *raster.Image, fg: ui.Color) void {
+    if (!img.hasAlpha()) return;
+    const px = img.pixels();
+    var i: usize = 0;
+    while (i < px.len) : (i += 4) px[i..][0..3].* = .{ fg.r, fg.g, fg.b };
+}
+
+test "a symbolic icon takes the text's colour and keeps its shape" {
+    const img = try raster.Image.create(gpa, 2, 1, true);
+    defer img.release();
+    img.pixels()[0..8].* = .{ 0xbe, 0xbe, 0xbe, 255, 0xbe, 0xbe, 0xbe, 40 };
+    recolor(img, .{ .r = 1, .g = 2, .b = 3 });
+    try std.testing.expectEqualSlices(u8, &.{ 1, 2, 3, 255, 1, 2, 3, 40 }, img.pixels()[0..8]);
+}
 
 /// A property: its title and value.
 const Row = struct { []const u8, []const u8 };

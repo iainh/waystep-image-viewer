@@ -3,7 +3,10 @@
 # pictures and captures it: best fit, zoomed, the properties, the menu,
 # the editing view, the next picture, and the empty window.
 #
-# Usage: [OUTPUTS=1024x768@2] [FONT="Sans 16"] scripts/capture.sh
+# Usage: [OUTPUTS=1024x768@2] [FONT="Sans 16"] [ICONS=~/.icons/WayStep] scripts/capture.sh
+#
+# ICONS copies an icon theme into the fresh HOME and uses it, as a
+# user's theme would be.
 #
 # Needs a built WayStep beside this tree (../waystep/zig-out), a built
 # viewer (zig build), and python3 with Pillow for the test pictures.
@@ -25,10 +28,14 @@ if [ "${1:-}" != --inner ]; then
 	trap 'rm -rf "${TMP:?}"' EXIT
 	mkdir "$TMP/home" "$TMP/pics"
 	python3 -I "$ROOT/scripts/testpics.py" "$TMP/pics"
-	if [ -n "${FONT:-}" ]; then
-		mkdir -p "$TMP/home/.config/gtk-3.0"
-		printf '[Settings]\ngtk-font-name=%s\n' "$FONT" >"$TMP/home/.config/gtk-3.0/settings.ini"
+	mkdir -p "$TMP/home/.config/gtk-3.0"
+	printf '[Settings]\n' >"$TMP/home/.config/gtk-3.0/settings.ini"
+	if [ -n "${ICONS:-}" ]; then
+		mkdir -p "$TMP/home/.icons"
+		cp -r "$ICONS" "$TMP/home/.icons/"
+		printf 'gtk-icon-theme-name=%s\n' "$(basename "$ICONS")" >>"$TMP/home/.config/gtk-3.0/settings.ini"
 	fi
+	[ -z "${FONT:-}" ] || printf 'gtk-font-name=%s\n' "$FONT" >>"$TMP/home/.config/gtk-3.0/settings.ini"
 	unset XDG_CONFIG_HOME XDG_STATE_HOME XDG_CACHE_HOME XDG_DATA_HOME
 	export XDG_CONFIG_DIRS=/nonexistent
 	export WAYSTEP_PKGDATADIR="$WS/zig-out/share/waystep" WAYSTEP_PKGCONFDIR="$WS/zig-out/etc/waystep"
