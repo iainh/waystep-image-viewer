@@ -9,4 +9,5 @@
 #include <pthread.h>
 #include <dirent.h>
 #include <dbus/dbus.h>
+#include <malloc.h>
 #include "pixbuf.h"

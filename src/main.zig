@@ -51,6 +51,11 @@ pub fn main(init: std.process.Init) u8 {
 }
 
 fn run(init: std.process.Init, paths: []const []const u8) !void {
+    // A fixed threshold: glibc otherwise raises it to the size of the
+    // largest block freed, so a picture's pixels and the decoders' copies
+    // of them come from the heap, and the heap keeps them after the
+    // picture is gone. Mapped, they go back to the system when freed.
+    _ = c.mallopt(c.M_MMAP_THRESHOLD, 128 << 10);
     const app = try gpa.create(App);
     const env = init.environ_map;
     const home = env.get("HOME") orelse "/";
