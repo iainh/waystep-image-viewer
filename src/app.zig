@@ -814,7 +814,7 @@ pub const App = struct {
     fn iconButton(app: *App, id: Id, r: Rect, icon: []const u8, enabled: bool) bool {
         const u = &app.ui;
         const hit = u.button(id, r, "", .{ .enabled = enabled });
-        if (u.painting()) if (app.icons.get(icon, app.iconPx())) |img| {
+        if (u.painting()) if (app.icons.getFaded(icon, app.iconPx(), !enabled)) |img| {
             u.image(img, .{ .x = r.x + @divTrunc(r.w - 16, 2), .y = r.y + @divTrunc(r.h - 16, 2), .w = 16, .h = 16 });
         };
         return hit;
@@ -841,6 +841,9 @@ pub const App = struct {
         const status_h: i32 = if (app.toast != null) u.theme.metrics.button_height + 8 else 0;
         const props_w: i32 = if (app.show_props and app.pic != null and app.edit == null) @min(@divTrunc(width, 2), 15 * u.theme.metrics.row_height) else 0;
         const area: Rect = .{ .y = bar_h, .w = width - props_w, .h = height - bar_h - status_h };
+        // Sized before the toolbar shows the zoom.
+        app.view.setScale(app.win.scale());
+        app.view.resize(@floatFromInt(area.w), @floatFromInt(area.h));
         if (bar_h > 0) {
             const bar: Rect = .{ .w = width, .h = bar_h };
             if (app.edit != null) try app.editBar(bar) else app.toolbar(bar);
@@ -1005,8 +1008,6 @@ pub const App = struct {
         const bg = if (app.pic) |p| p.background else picture.background_default;
         u.fill(r, rgb(bg));
         if (app.pic) |pic| {
-            app.view.setScale(app.win.scale());
-            app.view.resize(@floatFromInt(r.w), @floatFromInt(r.h));
             app.drawRendered(r, pic.levels.items, &app.view, .{
                 .pic = pic,
                 .frame = app.frame,

@@ -29,6 +29,27 @@ pub const Icons = struct {
         return .{ .lookup = .init(gpa, io, env, home, theme orelse "Adwaita", &fallbacks), .arena = .init(gpa) };
     }
 
+    /// Icon `name` at `px` device pixels, faded for a disabled control;
+    /// null when no theme has it.
+    pub fn getFaded(ic: *Icons, name: []const u8, px: u32, faded: bool) ?*raster.Image {
+        if (!faded) return ic.get(name, px);
+        var kbuf: [160]u8 = undefined;
+        const key = std.fmt.bufPrint(&kbuf, "{s}@{d}/faded", .{ name, px }) catch return null;
+        if (ic.cache.get(key)) |v| return v;
+        const img: ?*raster.Image = if (ic.get(name, px)) |src| blk: {
+            if (!src.hasAlpha()) break :blk null;
+            const f = raster.cloneImage(src) catch break :blk null;
+            const pxs = f.pixels();
+            var i: usize = 3;
+            while (i < pxs.len) : (i += 4) pxs[i] = @intCast(@as(u32, pxs[i]) * 35 / 100);
+            break :blk f;
+        } else null;
+        const a = ic.arena.allocator();
+        const k = a.dupe(u8, key) catch return img;
+        ic.cache.put(a, k, img) catch {};
+        return img;
+    }
+
     /// Icon `name` at `px` device pixels; null when no theme has it.
     pub fn get(ic: *Icons, name: []const u8, px: u32) ?*raster.Image {
         var kbuf: [160]u8 = undefined;
