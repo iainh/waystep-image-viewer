@@ -811,10 +811,10 @@ pub const App = struct {
     }
 
     /// A toolbar button showing theme icon `icon`.
-    fn iconButton(app: *App, id: Id, r: Rect, icon: []const u8, enabled: bool) bool {
+    fn iconButton(app: *App, id: Id, r: Rect, icon: []const u8, o: ui.Context.ButtonOptions) bool {
         const u = &app.ui;
-        const hit = u.button(id, r, "", .{ .enabled = enabled });
-        if (u.painting()) if (app.icons.getFaded(icon, app.iconPx(), !enabled)) |img| {
+        const hit = u.button(id, r, "", o);
+        if (u.painting()) if (app.icons.getFaded(icon, app.iconPx(), !o.enabled)) |img| {
             u.image(img, .{ .x = r.x + @divTrunc(r.w - 16, 2), .y = r.y + @divTrunc(r.h - 16, 2), .w = 16, .h = 16 });
         };
         return hit;
@@ -871,34 +871,34 @@ pub const App = struct {
         const i = app.index orelse 0;
         const has = app.pic != null;
         var x: i32 = 6;
-        if (app.iconButton(.of("tb-prev", 0), .{ .x = x, .y = y, .w = bh, .h = bh }, "go-previous-symbolic", app.index != null and i > 0)) app.run(.previous);
+        if (app.iconButton(.of("tb-prev", 0), .{ .x = x, .y = y, .w = bh, .h = bh }, "go-previous-symbolic", .{ .enabled = app.index != null and i > 0 })) app.run(.previous);
         x += bh + 2;
-        if (app.iconButton(.of("tb-next", 0), .{ .x = x, .y = y, .w = bh, .h = bh }, "go-next-symbolic", app.index != null and i + 1 < n)) app.run(.next);
+        if (app.iconButton(.of("tb-next", 0), .{ .x = x, .y = y, .w = bh, .h = bh }, "go-next-symbolic", .{ .enabled = app.index != null and i + 1 < n })) app.run(.next);
         x += bh + 10;
-        if (app.iconButton(.of("tb-rccw", 0), .{ .x = x, .y = y, .w = bh, .h = bh }, "object-rotate-left-symbolic", has)) app.run(.rotate_ccw);
+        if (app.iconButton(.of("tb-rccw", 0), .{ .x = x, .y = y, .w = bh, .h = bh }, "object-rotate-left-symbolic", .{ .enabled = has })) app.run(.rotate_ccw);
         x += bh + 2;
-        if (app.iconButton(.of("tb-rcw", 0), .{ .x = x, .y = y, .w = bh, .h = bh }, "object-rotate-right-symbolic", has)) app.run(.rotate_cw);
+        if (app.iconButton(.of("tb-rcw", 0), .{ .x = x, .y = y, .w = bh, .h = bh }, "object-rotate-right-symbolic", .{ .enabled = has })) app.run(.rotate_cw);
         x += bh + 10;
-        if (app.iconButton(.of("tb-zout", 0), .{ .x = x, .y = y, .w = bh, .h = bh }, "zoom-out-symbolic", has)) app.run(.zoom_out);
+        if (app.iconButton(.of("tb-zout", 0), .{ .x = x, .y = y, .w = bh, .h = bh }, "zoom-out-symbolic", .{ .enabled = has })) app.run(.zoom_out);
         x += bh + 2;
         var zb: [16]u8 = undefined;
         const zt = if (has) std.fmt.bufPrint(&zb, "{d}%", .{@as(u32, @intFromFloat(@round(app.view.percent())))}) catch "" else "100%";
         const zw = u.buttonWidth("2000%", 0);
         app.zoom_button = .{ .x = x, .y = y, .w = zw, .h = bh };
-        if (u.button(.of("tb-zoom", 0), app.zoom_button, zt, .{ .enabled = has })) app.zoomMenu();
+        if (u.button(.of("tb-zoom", 0), app.zoom_button, zt, .{ .enabled = has, .menu = true })) app.zoomMenu();
         x += zw + 2;
-        if (app.iconButton(.of("tb-zin", 0), .{ .x = x, .y = y, .w = bh, .h = bh }, "zoom-in-symbolic", has)) app.run(.zoom_in);
+        if (app.iconButton(.of("tb-zin", 0), .{ .x = x, .y = y, .w = bh, .h = bh }, "zoom-in-symbolic", .{ .enabled = has })) app.run(.zoom_in);
         x += bh + 2;
-        if (app.iconButton(.of("tb-fit", 0), .{ .x = x, .y = y, .w = bh, .h = bh }, "zoom-fit-best-symbolic", has and !app.view.fit)) app.run(.zoom_fit);
+        if (app.iconButton(.of("tb-fit", 0), .{ .x = x, .y = y, .w = bh, .h = bh }, "zoom-fit-best-symbolic", .{ .enabled = has and !app.view.fit })) app.run(.zoom_fit);
         x += bh + 10;
 
         var rx = bar.w - 6 - bh;
         app.menu_button = .{ .x = rx, .y = y, .w = bh, .h = bh };
-        if (app.iconButton(.of("tb-menu", 0), app.menu_button, "open-menu-symbolic", true)) app.mainMenu(app.menu_button.x, app.menu_button.y + bh);
+        if (app.iconButton(.of("tb-menu", 0), app.menu_button, "open-menu-symbolic", .{ .menu = true })) app.mainMenu(app.menu_button.x, app.menu_button.y + bh);
         rx -= bh + 2;
-        if (app.iconButton(.of("tb-props", 0), .{ .x = rx, .y = y, .w = bh, .h = bh }, "document-properties-symbolic", has)) app.run(.properties);
+        if (app.iconButton(.of("tb-props", 0), .{ .x = rx, .y = y, .w = bh, .h = bh }, "document-properties-symbolic", .{ .enabled = has })) app.run(.properties);
         rx -= bh + 2;
-        if (app.iconButton(.of("tb-edit", 0), .{ .x = rx, .y = y, .w = bh, .h = bh }, "document-edit-symbolic", has and canEdit(app.pic.?))) app.run(.edit);
+        if (app.iconButton(.of("tb-edit", 0), .{ .x = rx, .y = y, .w = bh, .h = bh }, "document-edit-symbolic", .{ .enabled = has and canEdit(app.pic.?) })) app.run(.edit);
 
         // The picture's place in its folder, between the two groups.
         if (u.painting() and app.index != null and rx - 10 > x) {
@@ -922,13 +922,13 @@ pub const App = struct {
         const cw = u.buttonWidth("Cancel", 72);
         if (u.button(.of("ed-cancel", 0), .{ .x = x, .y = y, .w = cw, .h = bh }, "Cancel", .{})) return app.leaveEdit();
         x += cw + 12;
-        if (app.iconButton(.of("ed-rccw", 0), .{ .x = x, .y = y, .w = bh, .h = bh }, "object-rotate-left-symbolic", true)) app.editTurn(false);
+        if (app.iconButton(.of("ed-rccw", 0), .{ .x = x, .y = y, .w = bh, .h = bh }, "object-rotate-left-symbolic", .{ .enabled = true })) app.editTurn(false);
         x += bh + 2;
-        if (app.iconButton(.of("ed-rcw", 0), .{ .x = x, .y = y, .w = bh, .h = bh }, "object-rotate-right-symbolic", true)) app.editTurn(true);
+        if (app.iconButton(.of("ed-rcw", 0), .{ .x = x, .y = y, .w = bh, .h = bh }, "object-rotate-right-symbolic", .{ .enabled = true })) app.editTurn(true);
         x += bh + 2;
-        if (app.iconButton(.of("ed-fh", 0), .{ .x = x, .y = y, .w = bh, .h = bh }, "object-flip-horizontal-symbolic", true)) app.editMirror(true);
+        if (app.iconButton(.of("ed-fh", 0), .{ .x = x, .y = y, .w = bh, .h = bh }, "object-flip-horizontal-symbolic", .{ .enabled = true })) app.editMirror(true);
         x += bh + 2;
-        if (app.iconButton(.of("ed-fv", 0), .{ .x = x, .y = y, .w = bh, .h = bh }, "object-flip-vertical-symbolic", true)) app.editMirror(false);
+        if (app.iconButton(.of("ed-fv", 0), .{ .x = x, .y = y, .w = bh, .h = bh }, "object-flip-vertical-symbolic", .{ .enabled = true })) app.editMirror(false);
         x += bh + 12;
         const names = comptime blk: {
             var n: [crop.ratios.len][]const u8 = undefined;
