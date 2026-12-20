@@ -1062,7 +1062,8 @@ pub const App = struct {
         const list = std.fmt.bufPrint(&list_buf, "{s}\r\n", .{u}) catch return;
         const items = [_]client.PayloadItem{.{ .mime = "text/uri-list", .data = list }};
         app.ui.active = null;
-        app.disp.startDrag(app.win, .{ .items = &items }, app.icons.get("image-x-generic-symbolic", 32), 16, 16, .{ .ctx = app, .f = onDragDone });
+        const px: u32 = @intFromFloat(@round(32 * app.win.scale()));
+        app.disp.startDrag(app.win, .{ .items = &items }, app.icons.get("image-x-generic-symbolic", px), .{ 32, 32 }, 16, 16, .{ .ctx = app, .f = onDragDone });
     }
 
     fn onDragDone(ctx: *anyopaque) void {
@@ -1333,17 +1334,12 @@ pub const App = struct {
 
     // ---- dialogs ----
 
-    /// A dialog's frame at `r`. On a scaled output the window's text and
-    /// pictures are drawn at device pixels only when the paint is
-    /// flushed, so the window under the dialog is flushed first.
+    /// A dialog's frame at `r`.
     fn dialogFrame(app: *App, r: Rect) void {
         const u = &app.ui;
         u.cursor = .default;
         if (!u.painting()) return;
-        if (app.paint_to) |p| {
-            p.flush(null);
-            app.top_rect = r;
-        }
+        if (app.paint_to != null) app.top_rect = r;
         u.fill(r, u.theme.palette.gray);
         u.canvas().outline(r, u.theme.palette.black);
         u.relief(r.inset(1), .raised);
