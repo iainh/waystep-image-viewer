@@ -110,6 +110,8 @@ pub fn render(gpa: std.mem.Allocator, levels: []const *raster.Image, v: *const V
                 };
                 if (o.frame) |fw| if (onFrame(r, vx, vy, fw)) {
                     rgb = .{ 255, 255, 255 };
+                } else if (besideFrame(r, vx, vy, fw)) for (&rgb) |*x| {
+                    x.* *= 0.5;
                 };
             }
             for (0..3) |k| dst[d + k] = @intFromFloat(@min(255, @round(rgb[k])));
@@ -136,6 +138,15 @@ fn onFrame(r: [4]f64, x: f64, y: f64, lw: f64) bool {
     const thick_x = near_x >= -2 * lw and near_x < lw;
     const thick_y = near_y >= -2 * lw and near_y < lw;
     return (thick_x and near_y < len) or (thick_y and near_x < len);
+}
+
+/// Whether view point (x, y), not on the frame, is within a view pixel
+/// of it: darkened, so the white frame shows on a white picture.
+fn besideFrame(r: [4]f64, x: f64, y: f64, lw: f64) bool {
+    const near_x = @min(@abs(x - r[0]), @abs(r[0] + r[2] - x));
+    const near_y = @min(@abs(y - r[1]), @abs(r[1] + r[3] - y));
+    if (near_x > 2 * lw + 1 and near_y > 2 * lw + 1) return false;
+    return onFrame(r, x - 1, y, lw) or onFrame(r, x + 1, y, lw) or onFrame(r, x, y - 1, lw) or onFrame(r, x, y + 1, lw);
 }
 
 /// A pixel over the background, as floats.
@@ -217,4 +228,18 @@ test "transparent pixels show the background, and what a crop leaves out is dimm
     defer out.release();
     try std.testing.expectEqual([3]u8{ 100, 100, 100 }, pixel(out, 0, 0));
     try std.testing.expectEqual([3]u8{ 115, 115, 115 }, pixel(out, 1, 0));
+}
+
+test "the crop's frame is edged darker, so it shows on a white picture" {
+    const img = try raster.Image.create(gpa_t, 20, 20, false);
+    defer img.release();
+    @memset(img.pixels(), 255);
+    var v: View = .{};
+    v.resize(20, 20);
+    v.reset(20, 20);
+    const out = try render(gpa_t, &.{img}, &v, 20, 20, .{ .background = .{ 0, 0, 0 }, .keep = .{ 0, 0, 20, 20 }, .frame = 1 });
+    defer out.release();
+    try std.testing.expectEqual([3]u8{ 255, 255, 255 }, pixel(out, 10, 0));
+    try std.testing.expectEqual([3]u8{ 128, 128, 128 }, pixel(out, 10, 1));
+    try std.testing.expectEqual([3]u8{ 255, 255, 255 }, pixel(out, 10, 2));
 }
