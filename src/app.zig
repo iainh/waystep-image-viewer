@@ -1212,15 +1212,19 @@ pub const App = struct {
     }
 
     fn zoomMenu(app: *App) void {
+        const a = app.menus.alloc();
         app.menus.close();
-        const items = comptime [_]menu.Item{
-            .{ .label = "Best Fit", .key = "Ctrl+0", .id = @intFromEnum(Cmd.zoom_fit) },
-            .{ .label = "100%", .key = "Ctrl+1", .id = @intFromEnum(Cmd.zoom_100) },
-            .{ .label = "200%", .key = "Ctrl+2", .id = @intFromEnum(Cmd.zoom_200) },
-            .{ .label = "300%", .id = @intFromEnum(Cmd.zoom_300) },
+        // The zoom shown now is checked; at best fit, only that is.
+        const at: i32 = if (app.view.fit) 0 else @intFromFloat(@round(app.view.percent()));
+        const items = [_]menu.Item{
+            .{ .label = "Best Fit", .key = "Ctrl+0", .id = @intFromEnum(Cmd.zoom_fit), .check = app.view.fit },
+            .{ .label = "100%", .key = "Ctrl+1", .id = @intFromEnum(Cmd.zoom_100), .check = at == 100 },
+            .{ .label = "200%", .key = "Ctrl+2", .id = @intFromEnum(Cmd.zoom_200), .check = at == 200 },
+            .{ .label = "300%", .id = @intFromEnum(Cmd.zoom_300), .check = at == 300 },
         };
+        const list = a.dupe(menu.Item, &items) catch return;
         const b = app.zoom_button;
-        app.menus.open(app.win, .{ .anchor = .{ b.x, b.y + b.h, b.w, 1 } }, &items, b.w, null, app.target());
+        app.menus.open(app.win, .{ .anchor = .{ b.x, b.y + b.h, b.w, 1 } }, list, b.w, null, app.target());
     }
 
     // ---- keys ----
