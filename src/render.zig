@@ -21,6 +21,9 @@ pub const Options = struct {
     /// Draw the crop's frame and corner handles around `keep`, this many
     /// view pixels wide.
     frame: ?f64 = null,
+    /// Draw a line a view pixel wide just outside the picture in this
+    /// colour, so a picture as light as the background shows its extent.
+    edge: ?[3]u8 = null,
 };
 
 /// The view `v` of a picture `width` x `height` (as stored) with copies
@@ -101,6 +104,11 @@ pub fn render(gpa: std.mem.Allocator, levels: []const *raster.Image, v: *const V
                         rgb[k] = top + (bot - top) * ty;
                     }
                 }
+            } else if (o.edge) |e| {
+                const one = 1 / v.zoom;
+                if (sx >= -one and sy >= -one and sx < W + one and sy < H + one) for (0..3) |k| {
+                    rgb[k] = @floatFromInt(e[k]);
+                };
             }
             if (o.keep) |r| {
                 const vx = (@as(f64, @floatFromInt(px)) + 0.5) * kx;
@@ -182,6 +190,22 @@ test "zoomed in, each picture pixel is a square of device pixels, with backgroun
     try std.testing.expectEqual([3]u8{ 0, 0, 255 }, pixel(out, 5, 2));
     try std.testing.expectEqual([3]u8{ 9, 9, 9 }, pixel(out, 6, 2));
     try std.testing.expectEqual([3]u8{ 9, 9, 9 }, pixel(out, 3, 0));
+}
+
+test "a picture's edge is a line just outside it, a view pixel wide" {
+    const img = try raster.Image.create(gpa_t, 2, 2, false);
+    defer img.release();
+    @memset(img.pixels(), 255);
+    var v: View = .{};
+    v.resize(8, 8);
+    v.reset(2, 2);
+    const out = try render(gpa_t, &.{img}, &v, 8, 8, .{ .background = .{ 250, 250, 250 }, .edge = .{ 9, 9, 9 } });
+    defer out.release();
+    // The picture is at (3, 3) to (5, 5).
+    try std.testing.expectEqual([3]u8{ 250, 250, 250 }, pixel(out, 1, 3));
+    try std.testing.expectEqual([3]u8{ 9, 9, 9 }, pixel(out, 2, 3));
+    try std.testing.expectEqual([3]u8{ 255, 255, 255 }, pixel(out, 3, 3));
+    try std.testing.expectEqual([3]u8{ 9, 9, 9 }, pixel(out, 5, 4));
 }
 
 test "a quarter turn puts the picture's left side at the top, at device scale 2" {

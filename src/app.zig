@@ -1008,6 +1008,7 @@ pub const App = struct {
         const bg = if (app.pic) |p| p.background else picture.background_default;
         u.fill(r, rgb(bg));
         if (app.pic) |pic| {
+            const shade = u.theme.palette.shade;
             app.drawRendered(r, pic.levels.items, &app.view, .{
                 .pic = pic,
                 .frame = app.frame,
@@ -1017,7 +1018,7 @@ pub const App = struct {
                 .edit = null,
                 .keep = null,
                 .background = bg,
-            }, .{ .background = bg, .smooth = pic.is_svg });
+            }, .{ .background = bg, .smooth = pic.is_svg, .edge = if (pic.alpha) null else .{ shade.r, shade.g, shade.b } });
         } else app.emptyState(r);
 
         // The pointer over the picture: a right click opens the menu, a
