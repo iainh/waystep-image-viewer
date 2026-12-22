@@ -1092,8 +1092,13 @@ pub const App = struct {
         const tf = u.theme.title;
         const lh = u.theme.metrics.line_height;
         const bh = u.theme.metrics.button_height;
-        const total = @as(i32, @intCast(tf.height)) + 12 + lh + if (button) 16 + bh else 0;
+        // The viewer's own icon over the invitation to open pictures.
+        const icon = if (button) app.icons.get("waystep-image-viewer", u.devicePixels(64)) else null;
+        const icon_h: i32 = if (icon != null) 64 + 12 else 0;
+        const total = icon_h + @as(i32, @intCast(tf.height)) + 12 + lh + if (button) 16 + bh else 0;
         var y = r.y + @divTrunc(r.h - total, 2);
+        if (u.painting()) if (icon) |img| u.image(img, .{ .x = r.x + @divTrunc(r.w - 64, 2), .y = y, .w = 64, .h = 64 });
+        y += icon_h;
         if (u.painting()) {
             if (title.len > 0) u.text(tf, r.x + @divTrunc(r.w - u.textWidth(tf, title), 2), y, black, title);
             y += @as(i32, @intCast(tf.height)) + 12;
