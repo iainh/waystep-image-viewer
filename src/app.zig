@@ -178,6 +178,11 @@ pub const App = struct {
     /// Sideways touchpad scrolling on a picture that fits, which turns
     /// to the next or previous one.
     swipe: f64 = 0,
+    /// A drag from another program is over the window.
+    drop: bool = false,
+    /// The picture is being dragged out, so a drag over the window may be
+    /// its own.
+    dragging_out: bool = false,
     rendered: ?Rendered = null,
     /// Where the picture was drawn last, and the buttons menus open
     /// under.
@@ -861,6 +866,8 @@ pub const App = struct {
         if (status_h > 0) app.statusBar(.{ .y = height - status_h, .w = width, .h = status_h });
         app.area = area;
         if (app.edit != null) app.editArea(area) else app.pictureArea(area);
+        // Edged in the accent while a drop would open what is dragged.
+        if (app.drop and u.painting()) for (0..3) |i| u.canvas().outline(area.inset(@intCast(i)), u.theme.palette.focus);
         if (held) |e| {
             u.event = e;
             app.dialogPass();
@@ -1071,12 +1078,14 @@ pub const App = struct {
         const list = std.fmt.bufPrint(&list_buf, "{s}\r\n", .{u}) catch return;
         const items = [_]client.PayloadItem{.{ .mime = "text/uri-list", .data = list }};
         app.ui.active = null;
+        app.dragging_out = true;
         const px: u32 = @intFromFloat(@round(32 * app.win.scale()));
         app.disp.startDrag(app.win, .{ .items = &items }, app.icons.get("image-x-generic-symbolic", px), .{ 32, 32 }, 16, 16, .{ .ctx = app, .f = onDragDone });
     }
 
     fn onDragDone(ctx: *anyopaque) void {
         const app: *App = @ptrCast(@alignCast(ctx));
+        app.dragging_out = false;
         app.win.redraw();
     }
 
@@ -1544,6 +1553,11 @@ pub const App = struct {
     /// Pictures dropped on the window are opened.
     pub fn onDnd(ctx: *anyopaque, ev: client.Dnd) client.DndReply {
         const app: *App = @ptrCast(@alignCast(ctx));
+        const over = (ev == .enter or ev == .motion) and !app.dragging_out;
+        if (over != app.drop) {
+            app.drop = over;
+            app.win.redraw();
+        }
         switch (ev) {
             .enter, .motion => return .copy,
             .leave => return .none,
