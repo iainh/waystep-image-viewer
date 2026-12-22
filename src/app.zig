@@ -900,7 +900,8 @@ pub const App = struct {
         rx -= bh + 2;
         if (app.iconButton(.of("tb-edit", 0), .{ .x = rx, .y = y, .w = bh, .h = bh }, "document-edit-symbolic", .{ .enabled = has and canEdit(app.pic.?) })) app.run(.edit);
 
-        // The picture's place in its folder, between the two groups.
+        // The picture's place in its folder, under the title in the
+        // window's middle, or as near it as the two groups leave room.
         if (u.painting() and app.index != null and rx - 10 > x) {
             var pb: [32]u8 = undefined;
             const t = std.fmt.bufPrint(&pb, "{d} of {d}", .{ i + 1, n }) catch "";
@@ -909,7 +910,8 @@ pub const App = struct {
             const shown = ui.fit(f, t, rx - 10 - x, &fb);
             const tw = u.textWidth(f, shown);
             const ty = y + @divTrunc(bh - @as(i32, @intCast(f.height)), 2);
-            u.text(f, x + @divTrunc(rx - 10 - x - tw, 2), ty, u.theme.palette.dark_gray, shown);
+            const tx = std.math.clamp(@divTrunc(bar.w - tw, 2), x, @max(x, rx - 10 - tw));
+            u.text(f, tx, ty, u.theme.palette.black, shown);
         }
     }
 
