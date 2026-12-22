@@ -1095,17 +1095,20 @@ pub const App = struct {
         // The viewer's own icon over the invitation to open pictures.
         const icon = if (button) app.icons.get("waystep-image-viewer", u.devicePixels(64)) else null;
         const icon_h: i32 = if (icon != null) 64 + 12 else 0;
-        const total = icon_h + @as(i32, @intCast(tf.height)) + 12 + lh + if (button) 16 + bh else 0;
+        // Wrapped where the window is narrower than the text.
+        const f = u.theme.fonts.normal;
+        const text_w = r.w - 32;
+        const text_h = @max(lh, ui.textHeight(f, text, text_w, true));
+        const total = icon_h + @as(i32, @intCast(tf.height)) + 12 + text_h + if (button) 16 + bh else 0;
         var y = r.y + @divTrunc(r.h - total, 2);
         if (u.painting()) if (icon) |img| u.image(img, .{ .x = r.x + @divTrunc(r.w - 64, 2), .y = y, .w = 64, .h = 64 });
         y += icon_h;
         if (u.painting()) {
             if (title.len > 0) u.text(tf, r.x + @divTrunc(r.w - u.textWidth(tf, title), 2), y, black, title);
             y += @as(i32, @intCast(tf.height)) + 12;
-            const f = u.theme.fonts.normal;
-            u.text(f, r.x + @divTrunc(r.w - u.textWidth(f, text), 2), y, u.theme.palette.dark_gray, text);
+            ui.paintText(u.canvas(), f, r.x + 16, y, text_w, .center, u.theme.palette.dark_gray, true, text);
         } else y += @as(i32, @intCast(tf.height)) + 12;
-        y += lh + 16;
+        y += text_h + 16;
         if (button) {
             const bw = u.buttonWidth("Open…", 96);
             if (u.button(.of("empty-open", 0), .{ .x = r.x + @divTrunc(r.w - bw, 2), .y = y, .w = bw, .h = bh }, "Open…", .{})) app.run(.open);
