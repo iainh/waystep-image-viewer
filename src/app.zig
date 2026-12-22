@@ -812,8 +812,14 @@ pub const App = struct {
 
     /// A toolbar button showing theme icon `icon`.
     fn iconButton(app: *App, id: Id, r: Rect, icon: []const u8, o: ui.Context.ButtonOptions) bool {
+        return app.toggleButton(id, r, icon, false, o);
+    }
+
+    /// An icon button that stays pushed in while what it shows is `on`.
+    fn toggleButton(app: *App, id: Id, r: Rect, icon: []const u8, on: bool, o: ui.Context.ButtonOptions) bool {
         const u = &app.ui;
         const hit = u.button(id, r, "", o);
+        if (u.painting() and on) ui.look.buttonFace(u.canvas(), &u.theme.palette, r, .pushed);
         if (u.painting()) if (app.icons.getFaded(icon, app.iconPx(), !o.enabled)) |img| {
             u.image(img, .{ .x = r.x + @divTrunc(r.w - 16, 2), .y = r.y + @divTrunc(r.h - 16, 2), .w = 16, .h = 16 });
         };
@@ -896,7 +902,7 @@ pub const App = struct {
         app.menu_button = .{ .x = rx, .y = y, .w = bh, .h = bh };
         if (app.iconButton(.of("tb-menu", 0), app.menu_button, "open-menu-symbolic", .{ .menu = true })) app.mainMenu(app.menu_button.x, app.menu_button.y + bh);
         rx -= bh + 2;
-        if (app.iconButton(.of("tb-props", 0), .{ .x = rx, .y = y, .w = bh, .h = bh }, "document-properties-symbolic", .{ .enabled = has })) app.run(.properties);
+        if (app.toggleButton(.of("tb-props", 0), .{ .x = rx, .y = y, .w = bh, .h = bh }, "document-properties-symbolic", has and app.show_props, .{ .enabled = has })) app.run(.properties);
         rx -= bh + 2;
         if (app.iconButton(.of("tb-edit", 0), .{ .x = rx, .y = y, .w = bh, .h = bh }, "document-edit-symbolic", .{ .enabled = has and canEdit(app.pic.?) })) app.run(.edit);
 
