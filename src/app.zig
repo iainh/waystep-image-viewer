@@ -1409,45 +1409,58 @@ pub const App = struct {
         const groups = panels.shortcuts;
         const f = u.theme.fonts.normal;
         const bold = u.theme.fonts.bold;
-        // Two columns, the groups split between them.
         var key_w: i32 = 0;
         var act_w: i32 = 0;
-        var lines: i32 = 0;
         for (groups) |g| {
-            lines += 1;
             for (g.items) |it| {
                 key_w = @max(key_w, u.textWidth(f, it[0]));
                 act_w = @max(act_w, u.textWidth(f, it[1]));
-                lines += 1;
             }
         }
         const col_w = key_w + 16 + act_w;
         const lh = m.line_height + 2;
-        const half_lines = @divTrunc(lines + 1, 2);
+        const gap = 10;
+        // Two columns, split at the group that leaves the taller one
+        // shortest.
+        const columnHeight = struct {
+            fn of(gs: []const panels.Group, line_h: i32) i32 {
+                var sum: i32 = -gap;
+                for (gs) |g| sum += gap + (1 + @as(i32, @intCast(g.items.len))) * line_h;
+                return sum;
+            }
+        }.of;
+        var split: usize = 1;
+        var columns_h: i32 = std.math.maxInt(i32);
+        for (1..groups.len) |i| {
+            const tall = @max(columnHeight(groups[0..i], lh), columnHeight(groups[i..], lh));
+            if (tall < columns_h) {
+                split = i;
+                columns_h = tall;
+            }
+        }
         const w = @min(app.win.width - 24, 2 * col_w + 32 + 24);
         const bh = m.button_height;
-        const h = @min(app.win.height - 24, 16 + m.line_height + 12 + half_lines * lh + 16 + bh + 16);
+        const h = @min(app.win.height - 24, 16 + m.line_height + 12 + columns_h + 16 + bh + 16);
         const r: Rect = .{ .x = @divTrunc(app.win.width - w, 2), .y = @divTrunc(app.win.height - h, 2), .w = w, .h = h };
         app.dialogFrame(r);
         u.text(bold, r.x + 16, r.y + 16, u.theme.palette.black, "Keyboard Shortcuts");
         if (u.painting()) {
             const top = r.y + 16 + m.line_height + 12;
-            var line: i32 = 0;
-            for (groups) |g| {
-                // A group starts a new column only at its title.
-                if (line < half_lines and line + 1 + @as(i32, @intCast(g.items.len)) > half_lines and line > 0) line = half_lines;
-                const col: i32 = if (line >= half_lines) 1 else 0;
-                const x = r.x + 16 + col * (col_w + 24);
-                const row = line - col * half_lines;
-                u.text(bold, x, top + row * lh, u.theme.palette.dark_gray, g.title);
-                line += 1;
-                for (g.items) |it| {
-                    const rr = line - (if (line >= half_lines) half_lines else 0);
-                    const cx = r.x + 16 + (if (line >= half_lines) col_w + 24 else 0);
-                    u.text(f, cx, top + rr * lh, u.theme.palette.black, it[1]);
-                    u.text(f, cx + col_w - u.textWidth(f, it[0]), top + rr * lh, u.theme.palette.dark_gray, it[0]);
-                    line += 1;
+            var x = r.x + 16;
+            var y = top;
+            for (groups, 0..) |g, i| {
+                if (i == split) {
+                    x += col_w + 24;
+                    y = top;
                 }
+                u.text(bold, x, y, u.theme.palette.dark_gray, g.title);
+                y += lh;
+                for (g.items) |it| {
+                    u.text(f, x, y, u.theme.palette.black, it[1]);
+                    u.text(f, x + col_w - u.textWidth(f, it[0]), y, u.theme.palette.dark_gray, it[0]);
+                    y += lh;
+                }
+                y += gap;
             }
         }
         const bw = u.buttonWidth("Close", 84);
