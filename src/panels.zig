@@ -91,6 +91,16 @@ test "a symbolic icon takes the text's colour and keeps its shape" {
 /// A property: its title and value.
 const Row = struct { []const u8, []const u8 };
 
+/// Not a property but a line, between those of the picture, its file,
+/// how it was taken and who made it.
+const line: Row = .{ "", "" };
+const line_height = 11;
+
+/// Ends a group of rows with a line, unless it is empty.
+fn endGroup(a: std.mem.Allocator, list: *std.ArrayList(Row)) void {
+    if (list.items.len > 0 and list.getLast()[0].len > 0) list.append(a, line) catch {};
+}
+
 /// The rows Loupe shows for `pic`, those it knows, in `a`.
 fn rows(a: std.mem.Allocator, pic: *const Picture, home: []const u8) []const Row {
     var out: std.ArrayList(Row) = .empty;
@@ -112,6 +122,7 @@ fn rows(a: std.mem.Allocator, pic: *const Picture, home: []const u8) []const Row
     }
     const kind: []const u8 = if (pic.anim != null) " (Animated)" else if (pic.alpha) " (Transparent)" else "";
     add(&out, a, "Image Format", std.fmt.allocPrint(a, "{s}{s}", .{ pic.format, kind }) catch null);
+    endGroup(a, &out);
     var st: c.struct_stat = undefined;
     if (c.stat(pic.path.ptr, &st) == 0) {
         var sb: [32]u8 = undefined;
@@ -125,6 +136,7 @@ fn rows(a: std.mem.Allocator, pic: *const Picture, home: []const u8) []const Row
     else
         dir;
     add(&out, a, "Folder", shown_dir);
+    endGroup(a, &out);
     if (e.latitude) |lat| if (e.longitude) |lon| {
         add(&out, a, "Location", std.fmt.allocPrint(a, "{d:.4}° {s}, {d:.4}° {s}", .{ @abs(lat), if (lat < 0) "S" else "N", @abs(lon), if (lon < 0) "W" else "E" }) catch null);
     };
@@ -150,10 +162,13 @@ fn rows(a: std.mem.Allocator, pic: *const Picture, home: []const u8) []const Row
         add(&out, a, "Maker, Model", both);
     }
     add(&out, a, "Lens", e.lens);
+    endGroup(a, &out);
     add(&out, a, "Software", e.software);
     add(&out, a, "Creator", e.artist);
     add(&out, a, "Copyright", e.copyright);
     add(&out, a, "Comment", e.description);
+    // The last group has nothing after it to be parted from.
+    if (out.getLast()[0].len == 0) _ = out.pop();
     return out.items;
 }
 
@@ -167,11 +182,16 @@ pub fn properties(u: *Ui, r: Rect, pic: *const Picture, home: []const u8, top: *
     const inner: Rect = .{ .x = r.x + 1, .y = r.y, .w = r.w - 1, .h = r.h };
     const text_w = inner.w - 2 * pad - ui.scroller_width - 4;
     var content_h: i32 = pad;
-    for (list) |row| content_h += m.small_height + u.wrapHeight(null, text_w, row[1]) + 10;
+    for (list) |row| content_h += if (row[0].len == 0) line_height else m.small_height + u.wrapHeight(null, text_w, row[1]) + 10;
     const s = u.beginScroll(.of("props", 0), inner, content_h, top);
     var y = s.content.y + pad;
     const w = s.content.w - 2 * pad;
     for (list) |row| {
+        if (row[0].len == 0) {
+            if (u.painting()) u.fill(.{ .x = s.content.x + pad, .y = y, .w = w, .h = 1 }, u.theme.palette.shade);
+            y += line_height;
+            continue;
+        }
         u.label(.{ .x = s.content.x + pad - 4, .y = y, .w = w + 8, .h = m.small_height }, row[0], .{ .font = u.theme.small, .color = u.theme.palette.dark_gray });
         y += m.small_height;
         const vh = u.wrapHeight(null, w, row[1]);
