@@ -192,7 +192,7 @@ pub fn properties(u: *Ui, r: Rect, pic: *const Picture, home: []const u8, top: *
             y += line_height;
             continue;
         }
-        u.label(.{ .x = s.content.x + pad - 4, .y = y, .w = w + 8, .h = m.small_height }, row[0], .{ .font = u.theme.small, .color = u.theme.palette.dark_gray });
+        u.label(.{ .x = s.content.x + pad - 4, .y = y, .w = w + 8, .h = m.small_height }, row[0], .{ .font = u.theme.small, .color = u.theme.palette.secondary });
         y += m.small_height;
         const vh = u.wrapHeight(null, w, row[1]);
         u.label(.{ .x = s.content.x + pad - 4, .y = y, .w = w + 8, .h = vh }, row[1], .{ .wrap = true });

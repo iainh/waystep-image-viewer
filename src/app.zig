@@ -1121,7 +1121,7 @@ pub const App = struct {
         if (u.painting()) {
             if (title.len > 0) u.text(tf, r.x + @divTrunc(r.w - u.textWidth(tf, title), 2), y, black, title);
             y += @as(i32, @intCast(tf.height)) + 12;
-            ui.paintText(u.canvas(), f, r.x + 16, y, text_w, .center, u.theme.palette.dark_gray, true, text);
+            ui.paintText(u.canvas(), f, r.x + 16, y, text_w, .center, u.theme.palette.secondary, true, text);
         } else y += @as(i32, @intCast(tf.height)) + 12;
         y += text_h + 16;
         if (button) {
@@ -1483,11 +1483,11 @@ pub const App = struct {
                     x += col_w + 24;
                     y = top;
                 }
-                u.text(bold, x, y, u.theme.palette.dark_gray, g.title);
+                u.text(bold, x, y, u.theme.palette.secondary, g.title);
                 y += lh;
                 for (g.items) |it| {
                     u.text(f, x, y, u.theme.palette.black, it[1]);
-                    u.text(f, x + col_w - u.textWidth(f, it[0]), y, u.theme.palette.dark_gray, it[0]);
+                    u.text(f, x + col_w - u.textWidth(f, it[0]), y, u.theme.palette.secondary, it[0]);
                     y += lh;
                 }
                 y += gap;
