@@ -1364,22 +1364,18 @@ pub const App = struct {
 
     // ---- dialogs ----
 
-    /// A dialog's frame at `r`.
-    fn dialogFrame(app: *App, r: Rect) void {
+    /// A dialog's box at `r` under its title; returns where what it holds
+    /// begins.
+    fn dialogFrame(app: *App, r: Rect, title: []const u8) i32 {
         const u = &app.ui;
-        u.cursor = .default;
-        if (!u.painting()) return;
-        if (app.paint_to != null) app.top_rect = r;
-        u.fill(r, u.theme.palette.gray);
-        u.canvas().outline(r, u.theme.palette.black);
-        u.relief(r.inset(1), .raised);
+        if (u.painting() and app.paint_to != null) app.top_rect = r;
+        return u.dialogFrame(r, title);
     }
 
     fn dialogPass(app: *App) void {
         const u = &app.ui;
         const m = u.theme.metrics;
         const bh = m.button_height;
-        const bw = u.buttonWidth("Cancel", 84);
         if (app.dialog == .shortcuts) return app.shortcutsDialog();
         const w: i32 = @min(app.win.width - 24, @divTrunc(420 * m.row_height, 20));
         const inner_w = w - 32;
@@ -1403,33 +1399,19 @@ pub const App = struct {
         const text_h = u.wrapHeight(null, inner_w, text);
         const h = 16 + m.line_height + 8 + text_h + 16 + bh + 16;
         const r: Rect = .{ .x = @divTrunc(app.win.width - w, 2), .y = @divTrunc(app.win.height - h, 2), .w = w, .h = h };
-        app.dialogFrame(r);
-        u.text(u.theme.fonts.bold, r.x + 16, r.y + 16, u.theme.palette.black, title);
-        u.label(.{ .x = r.x + 12, .y = r.y + 16 + m.line_height + 8, .w = inner_w + 8, .h = text_h }, text, .{ .wrap = true });
-        const by = r.y + r.h - 16 - bh;
-        const right = r.x + r.w - 16;
-        var ok = false;
-        var cancel = false;
-        if (app.dialog == .confirm_delete) {
-            const dw = u.buttonWidth("Delete", 84);
-            if (u.button(.of("dlg-cancel", 0), .{ .x = right - dw - 8 - bw, .y = by, .w = bw, .h = bh }, "Cancel", .{})) cancel = true;
-            if (u.button(.of("dlg-delete", 0), .{ .x = right - dw, .y = by, .w = dw, .h = bh }, "Delete", .{})) ok = true;
-        } else if (u.button(.of("dlg-ok", 0), .{ .x = right - bw, .y = by, .w = bw, .h = bh }, if (app.dialog == .about) "Close" else "OK", .{})) cancel = true;
-        if (u.event == .key) switch (u.event.key.key) {
-            .escape => cancel = true,
-            .enter => if (app.dialog == .confirm_delete) {
-                ok = true;
-            } else {
-                cancel = true;
-            },
-            else => {},
+        const top = app.dialogFrame(r, title) + 8;
+        u.label(.{ .x = r.x + 12, .y = top, .w = inner_w + 8, .h = text_h }, text, .{ .wrap = true });
+        const answer = switch (app.dialog) {
+            .confirm_delete => u.dialogButtons(.of("dialog", 0), r, "Delete", "Cancel", .{}),
+            .about => u.dialogButtons(.of("dialog", 0), r, "Close", null, .{}),
+            else => u.dialogButtons(.of("dialog", 0), r, "OK", null, .{}),
         };
         u.event = .none;
-        if (ok or cancel) {
+        if (answer != .none) {
             const d = app.dialog;
             app.dialog = .none;
             u.changed = true;
-            if (ok and d == .confirm_delete) app.deleteNow();
+            if (answer == .ok and d == .confirm_delete) app.deleteNow();
         }
     }
 
@@ -1472,10 +1454,8 @@ pub const App = struct {
         const bh = m.button_height;
         const h = @min(app.win.height - 24, 16 + m.line_height + 12 + columns_h + 16 + bh + 16);
         const r: Rect = .{ .x = @divTrunc(app.win.width - w, 2), .y = @divTrunc(app.win.height - h, 2), .w = w, .h = h };
-        app.dialogFrame(r);
-        u.text(bold, r.x + 16, r.y + 16, u.theme.palette.black, "Keyboard Shortcuts");
+        const top = app.dialogFrame(r, "Keyboard Shortcuts") + 12;
         if (u.painting()) {
-            const top = r.y + 16 + m.line_height + 12;
             var x = r.x + 16;
             var y = top;
             for (groups, 0..) |g, i| {
@@ -1493,11 +1473,9 @@ pub const App = struct {
                 y += gap;
             }
         }
-        const bw = u.buttonWidth("Close", 84);
-        var close = u.button(.of("dlg-close", 0), .{ .x = r.x + r.w - 16 - bw, .y = r.y + r.h - 16 - bh, .w = bw, .h = bh }, "Close", .{});
-        if (u.event == .key and (u.event.key.key == .escape or u.event.key.key == .enter)) close = true;
+        const answer = u.dialogButtons(.of("shortcuts", 0), r, "Close", null, .{});
         u.event = .none;
-        if (close) {
+        if (answer != .none) {
             app.dialog = .none;
             u.changed = true;
         }
